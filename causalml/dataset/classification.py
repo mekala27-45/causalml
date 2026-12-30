@@ -205,7 +205,8 @@ def make_uplift_classification_logistic(
         Total number of repeated features for base classification
     n_uplift_dict: dictionary, optional (default: {'treatment1': 2, 'treatment2': 2, 'treatment3': 3})
         Number of features for generating heterogeneous treatment effects for corresponding treatment group.
-        Dictionary of {treatment_key: number_of_features_for_uplift}.
+        Dictionary of {treatment_key: number_of_features_for_uplift}. A treatment with a delta but no uplift
+        features has the same effect on the log-odds of every row.
     n_mix_informative_uplift_dict: dictionary, optional (default: {'treatment1': 1, 'treatment2': 1, 'treatment3': 1})
         Number of mix features for each treatment. The mix feature is defined as a linear combination
         of a randomly selected informative classification feature and a randomly selected uplift feature of the
@@ -413,13 +414,14 @@ def make_uplift_classification_logistic(
             treatment_index = df1.index[
                 df1["treatment_group_key"] == treatment_key_i
             ].tolist()
+            # A treatment without uplift features has the same effect on the
+            # log-odds of every row.
+            x_name_uplift_transformed = x_name_uplift_transformed_dict.get(
+                treatment_key_i, []
+            )
             # coefficient
-            coef_uplift = []
-            for ci in range(n_uplift_dict[treatment_key_i]):
-                coef_uplift.append(0.5)
-            x_uplift = df1.loc[
-                :, x_name_uplift_transformed_dict[treatment_key_i]
-            ].values
+            coef_uplift = [0.5] * len(x_name_uplift_transformed)
+            x_uplift = df1.loc[:, x_name_uplift_transformed].values
             p2 = mean_dict[treatment_key_i]
             a20 = np.log(p2 / (1.0 - p2)) - a1
             xb_array = control_linear + (x_uplift * coef_uplift).sum(axis=1)

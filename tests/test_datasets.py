@@ -277,6 +277,31 @@ def test_make_uplift_classification_logistic_true_effects_in_every_group():
         )
 
 
+@pytest.mark.parametrize("n_uplift_dict", [{"treatment1": 0}, {}])
+def test_make_uplift_classification_logistic_effect_without_uplift_features(
+    n_uplift_dict,
+):
+    # A delta for a treatment without uplift features raised a KeyError. It is an
+    # effect that is the same for every row on the log-odds scale.
+    df, x_names = make_uplift_classification_logistic(
+        n_samples=1000,
+        treatment_name=["control", "treatment1"],
+        n_uplift_dict=n_uplift_dict,
+        n_mix_informative_uplift_dict={},
+        delta_uplift_dict={"treatment1": 0.05},
+    )
+    assert not [x for x in x_names if "_uplift" in x]
+
+    effect = (
+        df["treatment1_conversion_prob_linear"] - df["control_conversion_prob_linear"]
+    )
+    np.testing.assert_allclose(effect, effect.iloc[0])
+    assert effect.iloc[0] > 0
+
+    treated = df["treatment_group_key"] == "treatment1"
+    assert df.loc[treated, "conversion_prob"].mean() == pytest.approx(0.15)
+
+
 @pytest.fixture
 def synthetic_summary():
     yield pd.DataFrame(
